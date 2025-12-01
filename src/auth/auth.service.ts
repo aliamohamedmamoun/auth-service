@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException ,Logger} from '@nestjs/common';
 import * as jwt from 'jsonwebtoken';
 import { Response } from 'express';
 import { UsersService } from '../users/users.service';
@@ -6,6 +6,8 @@ import { User } from 'src/users/users.schema';
 
 @Injectable()
 export class AuthService {
+
+  private readonly logger = new Logger(AuthService.name)
   constructor(private readonly usersService: UsersService) {}
 
   async signUp(name: string, email: string, password: string, res: Response) {
@@ -22,16 +24,18 @@ export class AuthService {
     });
     res.cookie('auth_token', token, {
       httpOnly: true,
-      secure: false, // change to true in production
+      secure: process.env.NODE_ENV === 'production', // change to true in production
       sameSite: 'lax',
       maxAge: 24 * 60 * 60 * 1000,
     });
+    this.logger.log(`User ${email} created successfully`)
     return { message: 'User created successfully' };
   }
 
   async login(email: string, password: string, res: Response) {
     const user = await this.usersService.findByEmail(email);
     if (!user) {
+      this.logger.warn(`Login attempt failed email not found: ${email}`)
       throw new UnauthorizedException('Invalid credentials');
     }
     const isValidPassword = await this.usersService.validatePassword(
@@ -40,6 +44,7 @@ export class AuthService {
     );
 
     if (!isValidPassword) {
+      this.logger.warn(`Login attempt failed invalid password`)
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -51,10 +56,11 @@ export class AuthService {
 
     res.cookie('auth_token', token, {
       httpOnly: true,
-      secure: false, // change to true in production
+      secure: process.env.NODE_ENV === 'production', // change to true in production
       sameSite: 'lax',
       maxAge: 24 * 60 * 60 * 1000,
     });
+    this.logger.log(`User ${email} logged in successfully`)
     return { message: 'Login successful' };
   }
 
